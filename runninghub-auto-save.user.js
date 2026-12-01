@@ -16,7 +16,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '1.9.6';
+  const VERSION = '1.9.7';
   const HISTORY = 'rhAutoCancelMyTaskIds';
   const DB = 'rhAutoCancelRunCoordination';
   const STORE = 'runTimes';
