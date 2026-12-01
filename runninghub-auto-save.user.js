@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RunningHub 首条视频成功后取消本页任务
 // @namespace    runninghub-auto-cancel
-// @version      1.9.6
+// @version      1.9.7
 // @description  确认唯一的新预览后，仅点击本页本轮认领任务的取消键；手动取消后重置
 // @match        *://runninghub.cn/workflow/*
 // @match        *://*.runninghub.cn/workflow/*
@@ -16,7 +16,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '1.9.8';
+  const VERSION = '1.9.6';
   const HISTORY = 'rhAutoCancelMyTaskIds';
   const DB = 'rhAutoCancelRunCoordination';
   const STORE = 'runTimes';
