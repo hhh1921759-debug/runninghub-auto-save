@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RunningHub 首条视频成功后取消本页任务
 // @namespace    runninghub-auto-cancel
-// @version      1.9.7
+// @version      1.9.9
 // @description  新预览稳定确认后第 2～5 秒内随机尝试一次，只点击本轮任务的取消键
 // @match        *://runninghub.cn/workflow/*
 // @match        *://*.runninghub.cn/workflow/*
@@ -16,7 +16,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '1.9.7';
+  const VERSION = '1.9.8';
   const HISTORY = 'rhAutoCancelMyTaskIds';
   const DB = 'rhAutoCancelRunCoordination';
   const STORE = 'runTimes';
@@ -194,7 +194,9 @@
     if (!value?.trim()) return null;
     try {
       const url = new URL(value, doc.baseURI);
-      if (url.origin !== doc.location.origin || url.pathname !== '/view') return null;
+      // 1.9.8：兼容 /comfyui/view，仍要求与预览文档同源。
+      if (url.origin !== doc.location.origin ||
+          !['/view', '/comfyui/view'].includes(url.pathname)) return null;
       const key = url.searchParams.get('objectKey');
       const format = url.searchParams.get('format') ?? '';
       if (!key?.trim() || !/^video\//iu.test(format)) return null;
