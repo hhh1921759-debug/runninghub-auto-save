@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RunningHub 首条视频成功后取消本页任务
 // @namespace    runninghub-auto-cancel
-// @version      2.0.0
+// @version      2.0.1
 // @description  只识别 9:16 视频，新预览稳定确认后第 2～5 秒内随机尝试取消本轮任务
 // @match        *://runninghub.cn/workflow/*
 // @match        *://*.runninghub.cn/workflow/*
@@ -16,7 +16,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '2.0.0';
+  const VERSION = '2.0.1';
   const HISTORY = 'rhAutoCancelMyTaskIds';
   const DB = 'rhAutoCancelRunCoordination';
   const STORE = 'runTimes';
@@ -214,39 +214,42 @@
   }
 
   function snapshot() {
-    const docs = new Set();
-    const allTargets = [];
-    const frames = new Set(document.querySelectorAll('iframe'));
+  const docs = new Set();
+  const allTargets = [];
+  const frames = new Set(document.querySelectorAll('iframe'));
 
-    for (const frame of frames) {
-      const doc = frame.contentDocument;
-      if (!doc?.documentElement) continue;
-      docs.add(doc);
-      if (hooks.get(frame) !== doc) {
-        hooks.get(frame)?.removeEventListener('click', onRunClick, true);
-        doc.addEventListener('click', onRunClick, true);
-        hooks.set(frame, doc);
-      }
-      for (const video of doc.querySelectorAll(PREVIEW)) {
-        allTargets.push({ video, frame, doc });
-      }
+  for (const frame of frames) {
+    const doc = frame.contentDocument;
+    if (!doc?.documentElement) continue;
+    docs.add(doc);
+
+    if (hooks.get(frame) !== doc) {
+      hooks.get(frame)?.removeEventListener('click', onRunClick, true);
+      doc.addEventListener('click', onRunClick, true);
+      hooks.set(frame, doc);
     }
 
-    for (const [frame, doc] of hooks) {
-      if (!frames.has(frame) || frame.contentDocument !== doc) {
-        doc.removeEventListener('click', onRunClick, true);
-        hooks.delete(frame);
-      }
+    for (const video of doc.querySelectorAll(PREVIEW)) {
+      allTargets.push({ video, frame, doc });
     }
-
-    // 只按视频自身尺寸判断。尺寸尚未加载的视频暂不计入目标。
-    const targets = allTargets.filter(({ video }) => {
-      const { videoWidth: width, videoHeight: height } = video;
-      return width > 0 && height > 0 && width * 16 === height * 9;
-    });
-
-    return { docs, targets, allTargets };
   }
+
+  for (const [frame, doc] of hooks) {
+    if (!frames.has(frame) || frame.contentDocument !== doc) {
+      doc.removeEventListener('click', onRunClick, true);
+      hooks.delete(frame);
+    }
+  }
+
+  // 只把实际宽度小于高度的视频计入目标，不看播放器外框。
+  const targets = allTargets.filter(({ video }) => {
+    const { videoWidth: width, videoHeight: height } = video;
+    return width > 0 && height > width;
+  });
+
+  // 保留旧预览记录；横屏不会进入目标统计，也不会触发取消。
+  return { docs, targets, allTargets };
+}
 
   function declaredSources(video) {
     const src = video.getAttribute('src');
