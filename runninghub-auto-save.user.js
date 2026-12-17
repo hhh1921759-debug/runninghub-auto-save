@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         RunningHub 首条视频成功后取消本页任务
 // @namespace    runninghub-auto-cancel
-// @version      1.9.9
-// @description  新预览稳定确认后第 2～5 秒内随机尝试一次，只点击本轮任务的取消键
+// @version      2.0.0
+// @description  只识别 9:16 视频，新预览稳定确认后第 2～5 秒内随机尝试取消本轮任务
 // @match        *://runninghub.cn/workflow/*
 // @match        *://*.runninghub.cn/workflow/*
 // @match        *://runninghub.ai/workflow/*
@@ -16,7 +16,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '1.9.8';
+  const VERSION = '2.0.0';
   const HISTORY = 'rhAutoCancelMyTaskIds';
   const DB = 'rhAutoCancelRunCoordination';
   const STORE = 'runTimes';
@@ -56,7 +56,7 @@
   const claimLabel = document.createElement('div');
   const testButton = document.createElement('button');
   testButton.type = 'button';
-  testButton.textContent = '测试：查预览和本轮取消键';
+  testButton.textContent = '测试：查 9:16 预览和本轮取消键';
   const details = document.createElement('div');
   panel.append(status, claimLabel, testButton, details);
   document.body.append(panel);
@@ -189,12 +189,11 @@
     return { button: buttons[0], reason: '已匹配本轮取消键' };
   }
 
-  // 只读取页面已有的视频来源，不请求视频，也不打印完整 URL。
+  // 仅读取页面已有的视频来源，不请求视频，也不打印完整 URL。
   function mediaInfo(value, doc) {
     if (!value?.trim()) return null;
     try {
       const url = new URL(value, doc.baseURI);
-      // 1.9.8：兼容 /comfyui/view，仍要求与预览文档同源。
       if (url.origin !== doc.location.origin ||
           !['/view', '/comfyui/view'].includes(url.pathname)) return null;
       const key = url.searchParams.get('objectKey');
@@ -216,7 +215,7 @@
 
   function snapshot() {
     const docs = new Set();
-    const targets = [];
+    const allTargets = [];
     const frames = new Set(document.querySelectorAll('iframe'));
 
     for (const frame of frames) {
@@ -229,7 +228,7 @@
         hooks.set(frame, doc);
       }
       for (const video of doc.querySelectorAll(PREVIEW)) {
-        targets.push({ video, frame, doc });
+        allTargets.push({ video, frame, doc });
       }
     }
 
@@ -239,7 +238,14 @@
         hooks.delete(frame);
       }
     }
-    return { docs, targets };
+
+    // 只按视频自身尺寸判断。尺寸尚未加载的视频暂不计入目标。
+    const targets = allTargets.filter(({ video }) => {
+      const { videoWidth: width, videoHeight: height } = video;
+      return width > 0 && height > 0 && width * 16 === height * 9;
+    });
+
+    return { docs, targets, allTargets };
   }
 
   function declaredSources(video) {
@@ -358,7 +364,8 @@
       r.priorIds = listTaskIds();
       const initial = snapshot();
       r.docs = initial.docs;
-      for (const target of initial.targets) remember(r, target);
+      // 尺寸还没加载的旧视频也要记录，避免之后误判成新预览。
+      for (const target of initial.allTargets) remember(r, target);
       setStatus(r.ambiguous
         ? '上一轮预览归属未厘清，本轮不自动取消'
         : '等待认领和新预览');
@@ -495,7 +502,7 @@
 
     const current = snapshot();
     // iframe 重载时已有的预览不能作为本轮新预览。
-    for (const target of current.targets) {
+    for (const target of current.allTargets) {
       if (!r.docs.has(target.doc)) remember(r, target);
     }
     r.docs = current.docs;
